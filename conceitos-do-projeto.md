@@ -120,28 +120,95 @@ para começar**.
 
 ## 5. BFS — busca em largura
 
-**BFS** = *Breadth-First Search*, **busca em largura**. A lógica em uma frase: *explore em
-ondas — visite tudo a 1 passo de distância, depois tudo a 2 passos, depois a 3...*, em vez
-de mergulhar fundo num caminho só (isso seria DFS, busca em **profundidade**).
+**BFS** = *Breadth-First Search*, **busca em largura**. É um algoritmo para **percorrer um
+grafo** a partir de um vértice de origem. A lógica em uma frase: *explore em ondas — visite
+tudo a 1 passo de distância, depois tudo a 2 passos, depois a 3...*, em vez de mergulhar
+fundo num caminho só (isso seria **DFS**, busca em **profundidade**).
 
-A ferramenta que faz isso funcionar é uma **fila (FIFO — *first in, first out*)**, como
-fila de banco: quem entra primeiro sai primeiro. O laço é sempre o mesmo:
+### As duas ferramentas do BFS
 
-1. Coloque o ponto de partida na fila e marque-o como visto.
-2. Tire o da **frente**, processe-o.
-3. Enfileire no **fim** os vizinhos ainda não vistos (e marque-os).
-4. Repita até a fila esvaziar.
+O BFS precisa de exatamente **duas estruturas de apoio**, e entender o papel de cada uma é
+entender o algoritmo:
 
-Como os vizinhos só são processados depois de todos que entraram antes deles, a
-exploração sai naturalmente **em camadas de distância**.
+- **Uma fila (FIFO — *first in, first out*)**: como fila de banco, quem entra primeiro sai
+  primeiro. É ela que **garante a ordem por camadas** — como os vizinhos descobertos são
+  sempre enfileirados no **fim**, eles só serão processados depois de todos os que já
+  estavam na fila. Resultado: tudo a distância 1 sai antes de tudo a distância 2.
+- **Um conjunto de "visitados"**: marca quem já foi descoberto. Sem ele, em um grafo com
+  vários caminhos para o mesmo vértice (ou com ciclos), o algoritmo visitaria o mesmo nó
+  várias vezes — e **nunca terminaria** num ciclo. É o que garante que **cada vértice entra
+  na fila no máximo uma vez**.
+
+### O algoritmo, passo a passo
+
+1. Coloque o ponto de partida na fila e **marque-o como visto**.
+2. Enquanto a fila não estiver vazia:
+   1. **Tire o da frente** (`shift`) e processe-o.
+   2. Olhe seus **vizinhos**. Para cada um **ainda não visto**: marque como visto e
+      **enfileire no fim** (`push`).
+3. Quando a fila esvazia, todos os vértices **alcançáveis** a partir da origem já foram
+   visitados.
+
+Como os vizinhos só são processados depois de todos que entraram antes deles, a exploração
+sai naturalmente **em camadas de distância** (largura), não fundo a fundo (profundidade).
+
+### Por que marcar *antes* de enfileirar?
+
+Repare no passo 2.2: marcamos como visto **no momento de enfileirar**, não na hora de
+processar. Isso evita que o mesmo vértice seja enfileirado duas vezes quando dois nós
+diferentes apontam para ele. É um detalhe pequeno que muda a corretude.
+
+### O código, lado a lado com o algoritmo
+
+O BFS "puro" do projeto é `Graph#reachable?(from, to)` (`app/models/graph.rb:111`): ele
+responde *"saindo de `from` e seguindo as setas, eu chego em `to`?"*. É o BFS clássico de
+manual. Abaixo, **cada linha do código mapeada para o passo do algoritmo**:
+
+```ruby
+def reachable?(from, to)
+  queue = [from]              # (1) coloca a ORIGEM na fila...
+  seen  = { from => true }    # (1) ...e a marca como VISTA (o conjunto de visitados)
+
+  until queue.empty?          # (2) repita enquanto houver o que explorar
+    current = queue.shift     # (2.1) tira da FRENTE da fila — é o "first out" do FIFO
+
+    return true if current == to   # achei o alvo: existe caminho from -> ... -> to
+
+    dependents_of(current).each do |dependent|   # (2.2) olha os VIZINHOS de saída de `current`
+      next if seen[dependent]                     #        já visto? ignora (não reenfileira)
+
+      seen[dependent] = true                      #        marca ANTES de enfileirar
+      queue.push(dependent)                       #        enfileira no FIM (vira camada seguinte)
+    end
+  end
+
+  false                       # (3) a fila esvaziou sem achar `to`: NÃO é alcançável
+end
+```
+
+| Parte do código                       | Papel no algoritmo BFS                                            |
+| ------------------------------------- | ---------------------------------------------------------------- |
+| `queue = [from]`                      | a **fila** FIFO, iniciada com o vértice de origem                |
+| `seen = { from => true }`             | o **conjunto de visitados** (marca a origem de cara)             |
+| `until queue.empty?`                  | o **laço principal**: roda até não sobrar nada a explorar        |
+| `queue.shift`                         | **desenfileira pela frente** — garante a ordem por camadas       |
+| `return true if current == to`        | **condição de parada com sucesso** (alvo encontrado)             |
+| `dependents_of(current)`              | os **vizinhos** (arestas de saída) na lista de adjacência        |
+| `next if seen[dependent]`             | **pula visitados** — impede laço infinito e trabalho repetido    |
+| `seen[...] = true` antes de `push`    | **marca antes de enfileirar** (evita enfileirar duas vezes)      |
+| `queue.push(dependent)`               | **enfileira pelo fim** — o que entra agora vira a próxima camada  |
+| `false` no fim                        | esgotou os alcançáveis **sem** achar `to` → não alcançável       |
+
+> **Custo:** cada vértice entra na fila no máximo uma vez e cada aresta é olhada no máximo
+> uma vez, então o BFS roda em **O(V + E)** (vértices + arestas) — tempo linear no tamanho
+> do grafo.
 
 ### Onde o BFS está no projeto
 
 Há **dois usos** de BFS no código:
 
-1. **BFS "puro"** — `Graph#reachable?(from, to)` (`app/models/graph.rb`): responde
-   "saindo de `from` e seguindo as setas, eu chego em `to`?". É o BFS clássico de manual
-   (fila + conjunto de visitados). Usado para **barrar ciclos** (seção 6).
+1. **BFS "puro"** — `Graph#reachable?(from, to)` — o código acima. Usado para **barrar
+   ciclos** (seção 6).
 
 2. **Kahn** — `Graph#levels` (`app/models/graph.rb`): a **ordenação topológica em ondas**,
    que é uma *variação de BFS* aplicada a um DAG. É o coração do projeto (seção 7).
