@@ -4,11 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Projeto
 
-Desafio acadêmico de **grafos**. Cenário: **propagação em rede** — um boato se espalha por
-uma rede de contatos e a app mostra, em ondas, quem fica sabendo a cada passo (algoritmo **BFS**).
+Desafio acadêmico de **grafos**. Cenário: **gerenciador de tarefas com dependências** —
+um quadro Kanban onde as tarefas só podem começar depois dos seus pré-requisitos. A app
+mostra, em ondas, a ordem válida de execução (**ordenação topológica**, algoritmo de **Kahn**,
+uma variação de BFS).
 
-- **Vértice** = pessoa (`Person`) · **Aresta** = conexão (`Connection`, não-direcionada)
-- **Estrutura**: lista de adjacência · **Algoritmo**: BFS (distância = onda em que soube)
+- **Vértice** = tarefa (`Task`, com `status`: todo/doing/done) · **Aresta** = dependência
+  (`Dependency`, **direcionada**: `blocker → blocked`)
+- **Estrutura**: lista de adjacência · **Algoritmo**: ordenação topológica de Kahn
+  (níveis = ondas que podem rodar em paralelo). Também usa BFS de alcançabilidade para
+  **barrar ciclos** ao criar dependências.
 
 ## Stack
 
@@ -18,22 +23,26 @@ Ruby on Rails 8.1 · importmap + Turbo + Stimulus (sem framework JS / sem Node) 
 
 ```bash
 bin/dev          # sobe o app (use este, não 'rails server' — recompila o Tailwind)
-bin/rails db:seed   # (re)popula a rede de exemplo (apaga e recria os dados)
+bin/rails db:seed   # (re)popula o projeto de exemplo (apaga e recria os dados)
 bin/rails test      # testes
 ```
 
 ## Arquitetura
 
-**O algoritmo vive em Ruby (servidor); o Stimulus só anima/edita — nunca roda o BFS.**
+**O algoritmo vive em Ruby (servidor); o Stimulus só anima — nunca roda o Kahn.**
 
-- `app/models/graph.rb` — **núcleo**: PORO (não-ActiveRecord) com a lista de adjacência e
-  `#bfs` / `#waves`. Testado isolado em `test/models/graph_test.rb`.
-- `app/models/{person,connection}.rb` — persistência. `Person` tem `x`/`y` (posição no SVG).
-  Rede de exemplo em `db/seeds.rb`.
-- `SimulationsController#show` (root) + `infection_controller.js` — roda o BFS no servidor,
-  injeta `data-distance` nos nós; o Stimulus revela as ondas (passo a passo / play automático).
-- `People`/`ConnectionsController` + `editor_controller.js` — edição do grafo por cliques no
-  SVG (add/connect/remove via forms Turbo). `ConnectionsController` barra laços e duplicatas.
+- `app/models/graph.rb` — **núcleo**: PORO (não-ActiveRecord) com a lista de adjacência
+  direcionada e `#levels`/`#topological_order`/`#cyclic?` (Kahn), `#reachable?` (BFS, p/ ciclos)
+  e `#available` (a fronteira de grau-de-entrada 0 — o Kahn "ao vivo"). Testado isolado em
+  `test/models/graph_test.rb`.
+- `app/models/{task,dependency}.rb` — persistência. `Task#available?` checa se os pré-requisitos
+  já foram concluídos. Projeto de exemplo em `db/seeds.rb`.
+- `BoardController#show` (root) — roda Kahn no servidor e monta o Kanban. `#advance_wave` conclui
+  uma onda inteira (1 passo do Kahn); `#reset` zera. `board_controller.js` só faz o play automático
+  (re-dispara `advance_wave` em intervalos, sobrevivendo aos reloads via sessionStorage).
+- `TasksController` — `create`/`destroy` e `advance`/`regress` (transições de status que **validam o
+  invariante do DAG** no servidor). `DependenciesController` cria arestas barrando laços, duplicatas
+  e **ciclos** (via `Graph#reachable?`).
 
 ## Referência
 

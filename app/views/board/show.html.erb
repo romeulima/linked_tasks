@@ -1,0 +1,127 @@
+<% content_for :title, "Gerenciador de Tarefas — Ordenação Topológica" %>
+<% tasks_by_id = @tasks.index_by(&:id) %>
+
+<div class="w-full space-y-6">
+  <header>
+    <h1 class="text-3xl font-bold text-slate-800">🗂️ Gerenciador de Tarefas</h1>
+    <p class="text-slate-500 mt-1">
+      Cada tarefa é um <strong>vértice</strong>; cada dependência é uma <strong>aresta direcionada</strong>.
+      A ordem em que as tarefas podem ser feitas vem da <strong>ordenação topológica</strong>
+      (algoritmo de <strong>Kahn</strong>, uma variação de BFS).
+    </p>
+  </header>
+
+  <% if flash[:alert] %>
+    <div class="rounded-lg bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2 text-sm">
+      <%= flash[:alert] %>
+    </div>
+  <% end %>
+
+  <%# ---------------- Painel do algoritmo ---------------- %>
+  <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-700">Ordem topológica (níveis do Kahn)</h2>
+      <span class="text-sm text-slate-500">
+        Concluídas: <strong class="text-emerald-600"><%= @done_count %></strong> / <%= @tasks.size %>
+      </span>
+    </div>
+
+    <% if @cyclic %>
+      <p class="rounded-lg bg-rose-100 border border-rose-200 text-rose-700 px-3 py-2 text-sm">
+        ⚠️ Há um <strong>ciclo</strong> de dependências — impossível ordenar:
+        <%= @cyclic_ids.map { |id| tasks_by_id[id]&.name }.compact.join(", ") %>.
+      </p>
+    <% end %>
+
+    <% if @levels.any? %>
+      <div class="flex flex-wrap gap-2">
+        <% @levels.each_with_index do |ids, i| %>
+          <div class="rounded-lg bg-white border border-slate-200 px-3 py-2">
+            <div class="text-xs font-semibold text-slate-400 mb-1">Nível <%= i %></div>
+            <div class="text-sm text-slate-700">
+              <%= ids.map { |id| tasks_by_id[id]&.name }.compact.join(", ") %>
+            </div>
+          </div>
+          <% unless i == @levels.size - 1 %>
+            <div class="self-center text-slate-300">→</div>
+          <% end %>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="text-sm text-slate-500">Nenhuma tarefa ainda. Adicione tarefas abaixo.</p>
+    <% end %>
+
+    <%# Controles de execução automática (play percorre os níveis). %>
+    <div class="flex flex-wrap gap-2 items-center pt-1" data-controller="board"
+         data-board-available-value="<%= @available_ids.size %>">
+      <%= form_with url: board_advance_wave_path, method: :post, data: { board_target: "stepForm" } do %>
+        <button type="submit" <%= "disabled" if @available_ids.empty? %>
+                class="rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed">
+          ▶ Executar próxima onda
+        </button>
+      <% end %>
+
+      <button type="button" data-action="board#togglePlay" data-board-target="playButton"
+              class="rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-2">
+        ▶ Play
+      </button>
+      <select data-board-target="speed" class="rounded-lg border border-slate-300 px-2 py-2 text-sm">
+        <option value="1200">Lento</option>
+        <option value="700" selected>Médio</option>
+        <option value="300">Rápido</option>
+      </select>
+
+      <%= form_with url: board_reset_path, method: :post, class: "ml-auto" do %>
+        <button type="submit" class="rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-3 py-2">↺ Reiniciar</button>
+      <% end %>
+    </div>
+  </section>
+
+  <%# ---------------- Quadro Kanban ---------------- %>
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <% columns = [
+         ["A fazer", "todo", "border-slate-300"],
+         ["Em andamento", "doing", "border-amber-300"],
+         ["Concluído", "done", "border-emerald-300"]
+       ] %>
+    <% columns.each do |label, status, border| %>
+      <div class="rounded-2xl border-t-4 <%= border %> bg-slate-50/50 border border-slate-200 p-3 space-y-3">
+        <h3 class="font-bold text-slate-700 flex items-center justify-between">
+          <%= label %>
+          <span class="text-sm font-normal text-slate-400"><%= (@by_status[status] || []).size %></span>
+        </h3>
+        <% (@by_status[status] || []).each do |task| %>
+          <%= render "task", task: task, available: @available_ids.include?(task.id) %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <%# ---------------- Editor do grafo ---------------- %>
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+      <h2 class="text-sm font-bold text-slate-700">➕ Nova tarefa</h2>
+      <%= form_with url: tasks_path, method: :post, class: "flex gap-2" do |f| %>
+        <%= f.text_field :name, placeholder: "Nome da tarefa",
+              class: "flex-1 rounded-lg border border-slate-300 px-3 py-2" %>
+        <%= f.submit "Adicionar", class: "rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2 cursor-pointer" %>
+      <% end %>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+      <h2 class="text-sm font-bold text-slate-700">🔗 Nova dependência</h2>
+      <% if @tasks.size >= 2 %>
+        <%= form_with url: dependencies_path, method: :post, class: "flex flex-wrap gap-2 items-center" do |f| %>
+          <%= f.select :blocker_id, options_for_select(@tasks.map { |t| [t.name, t.id] }),
+                {}, class: "rounded-lg border border-slate-300 px-2 py-2 text-sm" %>
+          <span class="text-slate-400 text-sm">precisa vir antes de</span>
+          <%= f.select :blocked_id, options_for_select(@tasks.map { |t| [t.name, t.id] }),
+                {}, class: "rounded-lg border border-slate-300 px-2 py-2 text-sm" %>
+          <%= f.submit "Ligar", class: "rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3 py-2 cursor-pointer" %>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-slate-500">Adicione ao menos duas tarefas para criar uma dependência.</p>
+      <% end %>
+    </div>
+  </section>
+</div>

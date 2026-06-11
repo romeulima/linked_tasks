@@ -11,24 +11,23 @@
 # It's strongly recommended that you check this file into your version control system.
 
 ActiveRecord::Schema[8.1].define(version: 2026_06_11_140000) do
-  create_table "connections", force: :cascade do |t|
+  create_table "dependencies", force: :cascade do |t|
+    t.integer "blocked_id", null: false
+    t.integer "blocker_id", null: false
     t.datetime "created_at", null: false
-    t.integer "person_a_id", null: false
-    t.integer "person_b_id", null: false
     t.datetime "updated_at", null: false
-    t.index ["person_a_id", "person_b_id"], name: "index_connections_on_person_a_id_and_person_b_id", unique: true
-    t.index ["person_a_id"], name: "index_connections_on_person_a_id"
-    t.index ["person_b_id"], name: "index_connections_on_person_b_id"
+    t.index ["blocked_id"], name: "index_dependencies_on_blocked_id"
+    t.index ["blocker_id", "blocked_id"], name: "index_dependencies_on_blocker_id_and_blocked_id", unique: true
+    t.index ["blocker_id"], name: "index_dependencies_on_blocker_id"
   end
 
-  create_table "people", force: :cascade do |t|
+  create_table "tasks", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", null: false
+    t.string "status", default: "todo", null: false
     t.datetime "updated_at", null: false
-    t.integer "x", default: 0, null: false
-    t.integer "y", default: 0, null: false
   end
 
-  add_foreign_key "connections", "people", column: "person_a_id"
-  add_foreign_key "connections", "people", column: "person_b_id"
+  add_foreign_key "dependencies", "tasks", column: "blocked_id"
+  add_foreign_key "dependencies", "tasks", column: "blocker_id"
 end

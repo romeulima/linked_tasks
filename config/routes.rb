@@ -1,18 +1,21 @@
 Rails.application.routes.draw do
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
-
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
-  # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
-  # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
-  # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+  # Edição do grafo (tarefas e dependências) e mudança de status no Kanban.
+  resources :tasks, only: [:create, :destroy] do
+    member do
+      patch :advance # avança o status: todo -> doing -> done
+      patch :regress # recua o status:  done -> doing -> todo
+    end
+  end
+  resources :dependencies, only: [:create, :destroy]
 
-  # Edição do grafo pela interface (criar/remover vértices e arestas).
-  resources :people, only: [:create, :destroy]
-  resources :connections, only: [:create, :destroy]
+  # Ações do quadro como um todo (rodam o algoritmo sobre o grafo inteiro).
+  post "board/advance_wave", to: "board#advance_wave" # conclui a onda liberada (1 passo do Kahn)
+  post "board/reset",        to: "board#reset"        # volta tudo para "todo"
 
   # Defines the root path route ("/")
-  root "simulations#show"
+  root "board#show"
 end
