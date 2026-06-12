@@ -1,6 +1,5 @@
-# Projeto de exemplo: lançar um site. As dependências formam um DAG (grafo
-# direcionado acíclico) com vários níveis, para a ordenação topológica (Kahn)
-# render ondas bem visíveis no quadro.
+# Projeto de exemplo (lançar um site): um DAG com vários níveis para a
+# ordenação topológica render ondas visíveis no quadro.
 
 Dependency.delete_all
 Task.delete_all
@@ -16,7 +15,7 @@ tasks = %w[
   Deploy
 ].index_with { |name| Task.create!(name: name.tr("-", " ")) }
 
-# blocker  =>  precisa vir antes de  =>  blocked
+# blocker => blocked (blocker vem antes)
 deps = [
   ["Requisitos",    "Modelar-banco"],
   ["Requisitos",    "Desenhar-UI"],

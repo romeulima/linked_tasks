@@ -1,16 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Controla o PLAY automático do quadro: executa o algoritmo de Kahn onda a onda.
-//
-// O algoritmo roda no SERVIDOR (classe Graph, em Ruby). Cada clique em "executar
-// onda" conclui o nível liberado; aqui no front só disparamos esse passo em
-// intervalos regulares, dando a sensação de animação.
-//
-// Como cada passo recarrega a página (redirect do Turbo), o estado do "play"
-// fica guardado em sessionStorage para sobreviver ao reload e continuar sozinho.
+// Play automático: re-dispara "advance_wave" em intervalos. O Kahn roda no
+// servidor; cada passo recarrega a página, então o estado do play sobrevive ao
+// reload via sessionStorage.
 export default class extends Controller {
   static targets = ["stepForm", "playButton", "speed"]
-  static values = { available: Number } // quantas tarefas estão liberadas agora
+  static values = { available: Number }
 
   connect() {
     if (this.playing) {
@@ -39,7 +34,7 @@ export default class extends Controller {
     this.reflectPlaying()
   }
 
-  // Agenda o próximo passo — a menos que não haja mais nada liberado (fim).
+  // Agenda o próximo passo, a menos que não haja mais nada liberado.
   scheduleStep() {
     if (this.availableValue <= 0) {
       this.pause()

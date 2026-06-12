@@ -1,18 +1,16 @@
 class TasksController < ApplicationController
-  # Cria um novo VÉRTICE (tarefa).
   def create
     Task.create(name: params[:name].presence || "Sem nome")
     redirect_to root_path
   end
 
-  # Remove o vértice (e, por dependent: :destroy, todas as dependências dele).
+  # dependent: :destroy remove também as dependências do vértice.
   def destroy
     Task.find(params[:id]).destroy
     redirect_to root_path
   end
 
-  # Avança o status respeitando o invariante do grafo:
-  # uma tarefa só pode SAIR de "todo" se todos os pré-requisitos estiverem "done".
+  # todo só sai de "todo" se todos os pré-requisitos estiverem "done".
   def advance
     task = Task.find(params[:id])
 
@@ -29,9 +27,7 @@ class TasksController < ApplicationController
     redirect_to root_path
   end
 
-  # Recua o status. Ao tirar uma tarefa de "done" precisamos preservar o
-  # invariante: nenhum dependente pode estar em andamento se este pré-requisito
-  # deixou de estar concluído.
+  # Reabrir um "done" exige que nenhum dependente já tenha começado.
   def regress
     task = Task.find(params[:id])
 

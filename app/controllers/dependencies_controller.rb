@@ -1,9 +1,5 @@
 class DependenciesController < ApplicationController
-  # Cria uma ARESTA DIRECIONADA blocker -> blocked, barrando três casos:
-  #   - laço (blocker == blocked)
-  #   - duplicata (a mesma dependência já existe)
-  #   - CICLO: se "blocked" já alcança "blocker" pelo grafo, a nova aresta
-  #     fecharia um ciclo e tornaria a ordenação topológica impossível.
+  # Cria a aresta blocker -> blocked, barrando laço, duplicata e ciclo.
   def create
     blocker = params[:blocker_id]
     blocked = params[:blocked_id]
@@ -28,7 +24,7 @@ class DependenciesController < ApplicationController
     return true if blocker.blank? || blocked.blank? || blocker == blocked
     return true if exists?(blocker, blocked)
 
-    # blocked -> ... -> blocker já existe? Então blocker -> blocked fecharia um ciclo.
+    # Se blocked já alcança blocker, a nova aresta fecharia um ciclo.
     Graph.from_database.reachable?(blocked.to_i, blocker.to_i)
   end
 
